@@ -37,6 +37,18 @@ public class Order {
     private String paymentStatus = "PENDING";
 
 
+    // Owner of the order, taken from the login token.
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private String customerId;
+
+    public String getCustomerId() {
+        return customerId;
+    }
+
+    public void setCustomerId(String customerId) {
+        this.customerId = customerId;
+    }
+
     public Order() {
     }
 

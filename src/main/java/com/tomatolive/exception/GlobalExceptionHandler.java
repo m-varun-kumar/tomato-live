@@ -38,4 +38,20 @@ public class GlobalExceptionHandler {
                                 ? "Request conflicts with the current state"
                                 : message));
     }
+
+    @ExceptionHandler(org.springframework.web.server.ResponseStatusException.class)
+    public ResponseEntity<Map<String, String>> handleStatus(
+            org.springframework.web.server.ResponseStatusException exception) {
+        return ResponseEntity.status(exception.getStatusCode())
+                .body(Map.of("error", exception.getReason() == null
+                        ? "Request failed" : exception.getReason()));
+    }
+
+    @ExceptionHandler({
+            org.springframework.http.converter.HttpMessageNotReadableException.class,
+            org.springframework.web.bind.MissingRequestHeaderException.class})
+    public ResponseEntity<Map<String, String>> handleMalformed(Exception exception) {
+        return ResponseEntity.badRequest()
+                .body(Map.of("error", "Malformed request or missing header"));
+    }
 }

@@ -32,9 +32,17 @@ public class OrderController {
     @PostMapping
     public Order createOrder(
             @RequestBody Order order,
-            @RequestHeader("Idempotency-Key") String idempotencyKey) {
+            @RequestHeader("Idempotency-Key") String idempotencyKey,
+            @RequestAttribute(name = "user", required = false)
+            com.tomatolive.security.JwtService.Principal user) {
+        boolean customer = user != null && user.role().equals("CUSTOMER");
+        order.setCustomerId(customer ? user.id() : null);
 
-        return orderService.createOrder(order, idempotencyKey);
+        Order saved = orderService.createOrder(order, idempotencyKey);
+        if (customer && !user.id().equals(saved.getCustomerId())) {
+            throw new IllegalStateException("Idempotency-Key is already in use");
+        }
+        return saved;
     }
     @GetMapping
     public List<Order> getAllOrders() {
@@ -96,7 +104,9 @@ public class OrderController {
     @PostMapping("/{orderId}/status")
     public Order updateOrderStatus(
             @PathVariable Long orderId,
-            @RequestBody Map<String, String> request) {
+            @RequestBody Map<String, String> request,
+            @RequestAttribute(name = "user", required = false)
+            com.tomatolive.security.JwtService.Principal user) {
 
         String status = request.get("status");
 
@@ -107,6 +117,9 @@ public class OrderController {
             );
         }
 
+        if (user != null) {
+            checkStatusRole(user, orderId, status.trim().toUpperCase());
+        }
         return switch (status.trim().toUpperCase()) {
             case "ACCEPTED", "PREPARING" ->
                     orderService.markOrderPreparing(orderId);
@@ -132,4 +145,24 @@ public class OrderController {
 
 
 
+
+    private void checkStatusRole(com.tomatolive.security.JwtService.Principal user,
+                                 Long orderId, String status) {
+        Order order = orderService.getOrderById(orderId);
+        boolean allowed = switch (user.role()) {
+            case "ADMIN" -> true;
+            case "RESTAURANT" -> java.util.List.of(
+                    "ACCEPTED", "PREPARING", "READY", "CANCELLED").contains(status);
+            case "RIDER" -> (status.equals("PICKED_UP") || status.equals("DELIVERED"))
+                    && order.getRider() != null
+                    && user.id().equals(String.valueOf(order.getRider().getId()));
+            case "CUSTOMER" -> status.equals("CANCELLED")
+                    && user.id().equals(order.getCustomerId());
+            default -> false;
+        };
+        if (!allowed) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN, "You are not allowed to do this");
+        }
+    }
 }

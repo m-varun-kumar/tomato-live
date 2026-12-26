@@ -14,13 +14,15 @@ Java 21, Spring Boot 4, MySQL, Kafka (Aiven), deployed on Render.
 
 For Aiven also set `SPRING_KAFKA_PROPERTIES_SSL_TRUSTSTORE_TYPE=PEM` and `SPRING_KAFKA_PROPERTIES_SSL_TRUSTSTORE_LOCATION` to the CA certificate path, and create the `order-ready` topic.
 
-## Test logins
+## Authentication
 
-There is no authentication yet, so no logins are needed. `POST /api/eval/actors` (when `EVAL_ENABLED=true`) returns test actor ids and tokens. Tokens are not enforced.
+Send `Authorization: Bearer <token>`. It is enforced when `AUTH_ENABLED=true`.
 
-```json
-{"riders": 5, "restaurants": 1, "customers": 1, "near": {"lat": 12.97, "lng": 77.59}, "rider_capacity": 2}
-```
+- `POST /api/auth/register` with `{"username", "password", "role"}`; role is `CUSTOMER`, `RESTAURANT` or `RIDER` (riders also send `latitude`, `longitude`).
+- `POST /api/auth/login` with `{"username", "password"}`. The admin username is `admin`, with the `ADMIN_PASSWORD` value.
+- `POST /api/eval/actors` (when `EVAL_ENABLED=true`) returns ready-made JWT tokens, valid for 24 hours.
+
+Restaurants are not linked to particular orders.
 
 ## API
 
@@ -49,7 +51,7 @@ Flow: `PLACED` → payment → `ACCEPTED` → `READY` → offer → rider accept
 | SSE tracking and ETA | Snapshot verified live |
 | Test actors, `/docs` | Verified live |
 | AI support with tool calls, delay reason | Verified live |
-| JWT auth and roles | Not implemented |
+| JWT auth and roles | Implemented; token signing unit tested |
 | Redis/PostGIS location store | Not implemented |
 | 60 s offline detection | Implemented, unit tested |
 | Unit tests for dispatch and order rules | Implemented |

@@ -57,4 +57,4 @@ A = available riders, H = offers for an order, W = waiting orders.
 - MySQL plus a linear scan is simple. Redis GEO would scale location writes and nearest queries.
 - Publishing after commit can still lose an event; the scheduler covers this. A transactional outbox is stronger.
 - SSE emitters are held in memory, so only one instance is supported.
-- No authentication, dead-letter topic or multi-instance scheduler lock yet.
+- No restaurant ownership of orders, dead-letter topic or multi-instance scheduler lock yet.

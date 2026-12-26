@@ -16,6 +16,9 @@ public class EvalController {
     @org.springframework.beans.factory.annotation.Value("${eval.enabled:false}")
     private boolean evalEnabled;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.tomatolive.security.JwtService jwt;
+
     public EvalController(RiderService riderService) {
         this.riderService = riderService;
     }
@@ -65,23 +68,19 @@ public class EvalController {
 
             riders.add(Map.of(
                     "id", saved.getId(),
-                    "token", UUID.randomUUID().toString(),
+                    "token", jwt.issue(String.valueOf(saved.getId()), "RIDER"),
                     "capacity", capacity
             ));
         }
 
         for (int i = 0; i < restaurantCount; i++) {
-            restaurants.add(Map.of(
-                    "id", UUID.randomUUID().toString(),
-                    "token", UUID.randomUUID().toString()
-            ));
+            String id = UUID.randomUUID().toString();
+            restaurants.add(Map.of("id", id, "token", jwt.issue(id, "RESTAURANT")));
         }
 
         for (int i = 0; i < customerCount; i++) {
-            customers.add(Map.of(
-                    "id", UUID.randomUUID().toString(),
-                    "token", UUID.randomUUID().toString()
-            ));
+            String id = UUID.randomUUID().toString();
+            customers.add(Map.of("id", id, "token", jwt.issue(id, "CUSTOMER")));
         }
 
         return Map.of(

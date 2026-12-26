@@ -38,12 +38,20 @@ public class SupportController {
     }
 
     @PostMapping("/ask")
-    public Map<String, Object> ask(@RequestBody Map<String, Object> request) {
+    public Map<String, Object> ask(
+            @RequestBody Map<String, Object> request,
+            @RequestAttribute(name = "user", required = false)
+            com.tomatolive.security.JwtService.Principal user) {
         if (!(request.get("order_id") instanceof Number id)
                 || !(request.get("question") instanceof String question)
                 || question.isBlank() || question.length() > 500) {
             throw new IllegalArgumentException(
                     "order_id and a question of up to 500 characters are required");
+        }
+
+        if (user != null && user.role().equals("CUSTOMER") && !user.id()
+                .equals(orderService.getOrderById(id.longValue()).getCustomerId())) {
+            throw new IllegalArgumentException("Order not found");
         }
 
         // Real data from the database. The model never supplies the status.
