@@ -66,16 +66,20 @@ public class OrderController {
     public TrackingResponse getTracking(@PathVariable Long orderId) {
         return orderService.getTracking(orderId);
     }
-    @GetMapping("/{orderId}/track")
-    public TrackingResponse trackOrder(@PathVariable Long orderId) {
-        return orderService.getTracking(orderId);
-    }
     @GetMapping(
-            value = "/{orderId}/tracking/stream",
+            value = {"/{orderId}/track", "/{orderId}/tracking/stream"},
             produces = "text/event-stream"
     )
     public SseEmitter streamTracking(@PathVariable Long orderId) {
-        return trackingService.subscribe(orderId);
+        Order order = orderService.getOrderById(orderId);
+        SseEmitter emitter = trackingService.subscribe(orderId);
+
+        // Send the current state immediately.
+        trackingService.sendUpdate(orderId, order.getRider() == null
+                ? Map.of("orderId", orderId,
+                         "orderStatus", order.getStatus().name())
+                : orderService.getTracking(orderId));
+        return emitter;
     }
 
 
@@ -104,7 +108,7 @@ public class OrderController {
         }
 
         return switch (status.trim().toUpperCase()) {
-            case "PREPARING" ->
+            case "ACCEPTED", "PREPARING" ->
                     orderService.markOrderPreparing(orderId);
 
             case "READY" ->
@@ -115,6 +119,9 @@ public class OrderController {
 
             case "DELIVERED" ->
                     orderService.markOrderDelivered(orderId);
+
+            case "CANCELLED" ->
+                    orderService.cancelOrder(orderId);
 
             default -> throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,

@@ -13,6 +13,9 @@ public class EvalController {
 
     private final RiderService riderService;
 
+    @org.springframework.beans.factory.annotation.Value("${eval.enabled:false}")
+    private boolean evalEnabled;
+
     public EvalController(RiderService riderService) {
         this.riderService = riderService;
     }
@@ -20,6 +23,11 @@ public class EvalController {
     @PostMapping("/actors")
     public Map<String, Object> createActors(
             @RequestBody Map<String, Object> request) {
+
+        if (!evalEnabled) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.NOT_FOUND);
+        }
 
         int riderCount = count(request, "riders");
         int restaurantCount = count(request, "restaurants");
@@ -57,7 +65,8 @@ public class EvalController {
 
             riders.add(Map.of(
                     "id", saved.getId(),
-                    "token", UUID.randomUUID().toString()
+                    "token", UUID.randomUUID().toString(),
+                    "capacity", capacity
             ));
         }
 

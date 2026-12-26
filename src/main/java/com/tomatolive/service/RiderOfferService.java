@@ -21,6 +21,9 @@ public class RiderOfferService {
     private final OrderRepository orderRepository;
     private final RiderService riderService;
 
+    @jakarta.persistence.PersistenceContext
+    private jakarta.persistence.EntityManager entityManager;
+
     public RiderOfferService(
             RiderOfferRepository offerRepository,
             OrderRepository orderRepository,
@@ -31,45 +34,12 @@ public class RiderOfferService {
     }
 
 
-    @Transactional
     public List<RiderOffer> getOffers(Long riderId) {
-
         LocalDateTime now = LocalDateTime.now();
-        Set<Long> retryOrderIds = new HashSet<>();
-
-        List<RiderOffer> pending =
-                offerRepository.findByRider_IdAndStatus(
-                        riderId, "PENDING");
-
-        for (RiderOffer offer : pending) {
-            if (!offer.getExpiresAt().isAfter(now)) {
-                offer.setStatus("EXPIRED");
-                offerRepository.save(offer);
-                retryOrderIds.add(offer.getOrder().getId());
-            }
-        }
-
-
-        List<RiderOffer> expired =
-                offerRepository.findByStatus("EXPIRED");
-
-        for (RiderOffer offer : expired) {
-            retryOrderIds.add(offer.getOrder().getId());
-        }
-
-        // Attempt to offer each order to a different rider.
-        for (Long orderId : retryOrderIds) {
-            try {
-                createOfferForOrder(orderId);
-            } catch (IllegalStateException e) {
-                System.out.println(
-                        "Could not retry order " + orderId
-                                + ": " + e.getMessage());
-            }
-        }
-
-        return offerRepository.findByRider_IdAndStatus(
-                riderId, "PENDING");
+        return offerRepository.findByRider_IdAndStatus(riderId, "PENDING")
+                .stream()
+                .filter(offer -> offer.getExpiresAt().isAfter(now))
+                .toList();
     }
 
     @Transactional
@@ -135,7 +105,7 @@ public class RiderOfferService {
         offer.setRider(rider);
         offer.setStatus("PENDING");
         offer.setCreatedAt(now);
-        offer.setExpiresAt(now.plusSeconds(60));
+        offer.setExpiresAt(now.plusSeconds(30));
 
         return offerRepository.save(offer);
     }
@@ -146,6 +116,12 @@ public class RiderOfferService {
         RiderOffer offer = offerRepository.findById(offerId)
                 .orElseThrow(() ->
                         new IllegalArgumentException("Offer not found"));
+
+        // Lock the order first and reload both rows before checking them.
+        orderRepository.findByIdForUpdate(offer.getOrder().getId());
+        entityManager.refresh(offer.getOrder(),
+                jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+        entityManager.refresh(offer);
 
         if (!offer.getRider().getId().equals(riderId)) {
             throw new IllegalArgumentException(
@@ -203,8 +179,7 @@ public class RiderOfferService {
         riderService.saveRider(rider);
 
         order.setRider(rider);
-        order.setStatus(OrderStatus.ASSIGNED);
-        orderRepository.save(order);
+                orderRepository.save(order);
 
         offer.setStatus("ACCEPTED");
 

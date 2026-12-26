@@ -16,6 +16,9 @@ public class OrderService {
     private final RiderService riderService;
     private final DispatchEventProducer dispatchEventProducer;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private TrackingService trackingService;
+
     public OrderService(
             OrderRepository orderRepository,
             RiderService riderService,
@@ -143,56 +146,91 @@ public class OrderService {
             riderService.saveRider(rider);
 
             order.setRider(rider);
-            order.setStatus(OrderStatus.ASSIGNED);
-
+            
             return orderRepository.save(order);
         }
     }
 
+    @Transactional
     public Order markOrderReady(Long orderId) {
+        Order order = lockOrder(orderId);
 
-        Order order = orderRepository.findById(orderId)
-                .orElseThrow(() ->
-                        new IllegalArgumentException("Order not found"));
-        if (!"PAID".equals(order.getPaymentStatus())) {
+        if (order.getStatus() != OrderStatus.ACCEPTED
+                && order.getStatus() != OrderStatus.PREPARING) {
             throw new IllegalStateException(
-                    "Payment must succeed before order can be marked READY");
-        }
-
-        if (order.getStatus() != OrderStatus.PREPARING) {
-            throw new IllegalStateException(
-                    "Only PREPARING orders can be marked READY");
+                    "Only ACCEPTED orders can be marked READY");
         }
 
         order.setStatus(OrderStatus.READY);
+        Order saved = orderRepository.save(order);
 
-        Order savedOrder = orderRepository.save(order);
+        // Publish only after the database commit succeeds.
+        org.springframework.transaction.support.TransactionSynchronizationManager
+                .registerSynchronization(
+                        new org.springframework.transaction.support.TransactionSynchronization() {
+                            @Override
+                            public void afterCommit() {
+                                dispatchEventProducer.publishOrderReady(orderId);
+                            }
+                        });
 
-        dispatchEventProducer.publishOrderReady(savedOrder.getId());
-
-        return savedOrder;
+        publishStatus(saved);
+        return saved;
     }
 
 
+    @Transactional
     public Order markOrderPreparing(Long orderId) {
-
-        Order order = orderRepository.findById(orderId)
-                .orElseThrow(() ->
-                        new IllegalArgumentException("Order not found"));
+        Order order = lockOrder(orderId);
 
         if (!"PAID".equals(order.getPaymentStatus())) {
             throw new IllegalStateException(
-                    "Payment must succeed before order preparation");
+                    "Payment must succeed before the order is accepted");
         }
-
         if (order.getStatus() != OrderStatus.PLACED) {
             throw new IllegalStateException(
-                    "Only PLACED orders can move to PREPARING");
+                    "Only PLACED orders can be ACCEPTED");
         }
 
-        order.setStatus(OrderStatus.PREPARING);
-
+        order.setStatus(OrderStatus.ACCEPTED);
+        publishStatus(order);
         return orderRepository.save(order);
+    }
+
+    @Transactional
+    public Order cancelOrder(Long orderId) {
+        Order order = lockOrder(orderId);
+
+        if (order.getStatus() == OrderStatus.PICKED_UP
+                || order.getStatus() == OrderStatus.DELIVERED
+                || order.getStatus() == OrderStatus.CANCELLED) {
+            throw new IllegalStateException(
+                    "Order can no longer be cancelled");
+        }
+
+        if (order.getRider() != null) {
+            Rider rider = riderService.findRiderByIdForUpdate(
+                    order.getRider().getId());
+            rider.setActiveOrders(Math.max(0, rider.getActiveOrders() - 1));
+            rider.setAvailable(rider.getActiveOrders() < rider.getCapacity());
+            riderService.saveRider(rider);
+        }
+
+        order.setStatus(OrderStatus.CANCELLED);
+        publishStatus(order);
+        return orderRepository.save(order);
+    }
+
+    private Order lockOrder(Long orderId) {
+        return orderRepository.findByIdForUpdate(orderId)
+                .orElseThrow(() ->
+                        new IllegalArgumentException("Order not found"));
+    }
+
+    private void publishStatus(Order order) {
+        trackingService.sendUpdate(order.getId(), java.util.Map.of(
+                "orderId", order.getId(),
+                "orderStatus", order.getStatus().name()));
     }
 
     public TrackingResponse getTracking(Long orderId) {
@@ -280,10 +318,9 @@ public class OrderService {
             return order;
         }
 
-        if (order.getStatus() != OrderStatus.ASSIGNED
-                && order.getStatus() != OrderStatus.PICKED_UP) {
+        if (order.getStatus() != OrderStatus.PICKED_UP) {
             throw new IllegalStateException(
-                    "Only ASSIGNED or PICKED_UP orders can be delivered");
+                    "Only PICKED_UP orders can be delivered");
         }
 
         Rider assignedRider = order.getRider();
@@ -313,6 +350,7 @@ public class OrderService {
         riderService.saveRider(rider);
 
         order.setStatus(OrderStatus.DELIVERED);
+        publishStatus(order);
 
         return orderRepository.save(order);
     }
@@ -324,9 +362,10 @@ public class OrderService {
                 .orElseThrow(() ->
                         new IllegalArgumentException("Order not found"));
 
-        if (order.getStatus() != OrderStatus.ASSIGNED) {
+        if (order.getStatus() != OrderStatus.READY
+                && order.getStatus() != OrderStatus.ASSIGNED) {
             throw new IllegalStateException(
-                    "Only ASSIGNED orders can be picked up");
+                    "Only READY orders can be picked up");
         }
 
         if (order.getRider() == null) {
@@ -335,6 +374,7 @@ public class OrderService {
         }
 
         order.setStatus(OrderStatus.PICKED_UP);
+        publishStatus(order);
 
         return orderRepository.save(order);
     }

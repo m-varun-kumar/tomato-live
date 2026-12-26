@@ -7,6 +7,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 
 @Entity
+@org.hibernate.annotations.DynamicUpdate
 public class Rider {
 
     @Id

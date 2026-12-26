@@ -16,4 +16,6 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     @Query("SELECT o FROM Order o WHERE o.id = :id")
     Optional<Order> findByIdForUpdate(@Param("id") Long id);
     Optional<Order> findByIdempotencyKey(String idempotencyKey);
+
+    List<Order> findByStatusAndRiderIsNull(com.tomatolive.entity.OrderStatus status);
 }

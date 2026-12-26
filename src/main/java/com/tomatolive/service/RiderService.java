@@ -21,6 +21,9 @@ public class RiderService {
     private final OrderRepository orderRepository;
     private final TrackingService trackingService;
 
+    @jakarta.persistence.PersistenceContext
+    private jakarta.persistence.EntityManager entityManager;
+
     public RiderService(
             RiderRepository riderRepository,
             OrderRepository orderRepository,
@@ -140,7 +143,10 @@ public class RiderService {
                                 && rider.getActiveOrders() != null
                                 && rider.getActiveOrders() < rider.getCapacity()
                                 && rider.getLatitude() != null
-                                && rider.getLongitude() != null)
+                                && rider.getLongitude() != null
+                                && calculateDistance(
+                                        order.getLatitude(), order.getLongitude(),
+                                        rider.getLatitude(), rider.getLongitude()) <= 10.0)
                 .min(Comparator.comparingDouble(rider ->
                         calculateDistance(
                                 order.getLatitude(),
@@ -190,9 +196,12 @@ public class RiderService {
     }
 
     public Rider findRiderByIdForUpdate(Long riderId) {
-        return riderRepository.findByIdForUpdate(riderId)
+        Rider rider = riderRepository.findByIdForUpdate(riderId)
                 .orElseThrow(() ->
                         new IllegalArgumentException("Rider not found"));
+        // Reload so a cached copy cannot hide another transaction's change.
+        entityManager.refresh(rider, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+        return rider;
     }
 
     public Rider recalculateActiveOrders(Long riderId) {
@@ -206,8 +215,8 @@ public class RiderService {
 
         int activeCount = (int) assignedOrders.stream()
                 .filter(order ->
-                        order.getStatus() == com.tomatolive.entity.OrderStatus.ASSIGNED
-                                || order.getStatus() == com.tomatolive.entity.OrderStatus.PICKED_UP)
+                        order.getStatus() != com.tomatolive.entity.OrderStatus.DELIVERED
+                                && order.getStatus() != com.tomatolive.entity.OrderStatus.CANCELLED)
                 .count();
 
         rider.setActiveOrders(activeCount);

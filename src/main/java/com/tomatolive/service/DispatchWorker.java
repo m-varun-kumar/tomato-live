@@ -25,6 +25,11 @@ public class DispatchWorker {
                 "Dispatch worker received order: " + orderId
         );
 
-        riderOfferService.createOfferForOrder(orderId);
+        try {
+            riderOfferService.createOfferForOrder(orderId);
+        } catch (IllegalStateException e) {
+            // The scheduler retries orders that are still waiting.
+            System.out.println("Not offered yet: " + e.getMessage());
+        }
     }
 }
