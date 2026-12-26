@@ -25,7 +25,20 @@ public class OrderService {
         this.riderService = riderService;
         this.dispatchEventProducer = dispatchEventProducer;
     }
-    public Order createOrder(Order order) {
+
+
+    public Order createOrder(Order order, String idempotencyKey) {
+
+        if (idempotencyKey == null || idempotencyKey.isBlank()) {
+            throw new IllegalArgumentException("Idempotency-Key header is required");
+        }
+
+        var existingOrder = orderRepository.findByIdempotencyKey(idempotencyKey);
+
+        if (existingOrder.isPresent()) {
+            return existingOrder.get();
+        }
+
         if (order.getCustomerName() == null
                 || order.getCustomerName().isBlank()) {
             throw new IllegalArgumentException("Customer name is required");
@@ -45,14 +58,33 @@ public class OrderService {
             throw new IllegalArgumentException("Invalid longitude");
         }
 
+        if (order.getTotal() == null
+                || !Double.isFinite(order.getTotal())
+                || order.getTotal() <= 0) {
+            throw new IllegalArgumentException(
+                    "Order total must be greater than zero");
+        }
+
+        // Never trust payment status or dispatch state supplied by the client.
+        order.setPaymentStatus("PENDING");
+        order.setRider(null);
         order.setStatus(OrderStatus.PLACED);
         order.setCreatedAt(LocalDateTime.now());
+        order.setIdempotencyKey(idempotencyKey);
 
         return orderRepository.save(order);
     }
+
     public List<Order> getAllOrders() {
         return orderRepository.findAll();
     }
+
+    public Order getOrderById(Long orderId) {
+        return orderRepository.findById(orderId)
+                .orElseThrow(() ->
+                        new IllegalArgumentException("Order not found"));
+    }
+
 
 
     @Transactional
@@ -62,6 +94,10 @@ public class OrderService {
         Order order = orderRepository.findByIdForUpdate(orderId)
                 .orElseThrow(() ->
                         new IllegalArgumentException("Order not found"));
+        if (!"PAID".equals(order.getPaymentStatus())) {
+            throw new IllegalStateException(
+                    "Payment must succeed before rider assignment");
+        }
 
         // Kafka may deliver the same event more than once.
         if (order.getRider() != null) {
@@ -117,6 +153,10 @@ public class OrderService {
         Order order = orderRepository.findById(orderId)
                 .orElseThrow(() ->
                         new IllegalArgumentException("Order not found"));
+        if (!"PAID".equals(order.getPaymentStatus())) {
+            throw new IllegalStateException(
+                    "Payment must succeed before order can be marked READY");
+        }
 
         if (order.getStatus() != OrderStatus.PREPARING) {
             throw new IllegalStateException(
@@ -132,11 +172,17 @@ public class OrderService {
         return savedOrder;
     }
 
+
     public Order markOrderPreparing(Long orderId) {
 
         Order order = orderRepository.findById(orderId)
                 .orElseThrow(() ->
                         new IllegalArgumentException("Order not found"));
+
+        if (!"PAID".equals(order.getPaymentStatus())) {
+            throw new IllegalStateException(
+                    "Payment must succeed before order preparation");
+        }
 
         if (order.getStatus() != OrderStatus.PLACED) {
             throw new IllegalStateException(
@@ -147,6 +193,7 @@ public class OrderService {
 
         return orderRepository.save(order);
     }
+
     public TrackingResponse getTracking(Long orderId) {
 
         Order order = orderRepository.findById(orderId)

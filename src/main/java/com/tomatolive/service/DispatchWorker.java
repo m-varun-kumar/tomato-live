@@ -7,10 +7,10 @@ import org.springframework.stereotype.Service;
 @Service
 public class DispatchWorker {
 
-    private final OrderService orderService;
+    private final RiderOfferService riderOfferService;
 
-    public DispatchWorker(OrderService orderService) {
-        this.orderService = orderService;
+    public DispatchWorker(RiderOfferService riderOfferService) {
+        this.riderOfferService = riderOfferService;
     }
 
     @KafkaListener(
@@ -25,20 +25,6 @@ public class DispatchWorker {
                 "Dispatch worker received order: " + orderId
         );
 
-        try {
-            orderService.assignRider(orderId);
-
-            System.out.println(
-                    "Rider assigned successfully for order: " + orderId
-            );
-
-        } catch (Exception exception) {
-            System.err.println(
-                    "Dispatch failed for order " + orderId
-                            + ": " + exception.getMessage()
-            );
-
-            throw exception;
-        }
+        riderOfferService.createOfferForOrder(orderId);
     }
 }

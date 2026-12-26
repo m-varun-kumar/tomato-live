@@ -4,6 +4,7 @@ package com.tomatolive.entity;
 import jakarta.persistence.*;
 
 import java.time.LocalDateTime;
+import jakarta.persistence.Column;
 
 @Entity
 @Table(name = "food_orders")
@@ -26,6 +27,14 @@ public class Order {
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "rider_id")
     private Rider rider;
+    @Column(unique = true)
+    private String idempotencyKey;
+
+    @Column(nullable = false)
+    private Double total = 0.0;
+
+    @Column(nullable = false)
+    private String paymentStatus = "PENDING";
 
 
     public Order() {
@@ -84,5 +93,27 @@ public class Order {
 
     public void setRider(Rider rider) {
         this.rider = rider;
+    }
+    public String getIdempotencyKey() {
+        return idempotencyKey;
+    }
+
+    public void setIdempotencyKey(String idempotencyKey) {
+        this.idempotencyKey = idempotencyKey;
+    }
+    public Double getTotal() {
+        return total;
+    }
+
+    public void setTotal(Double total) {
+        this.total = total;
+    }
+
+    public String getPaymentStatus() {
+        return paymentStatus;
+    }
+
+    public void setPaymentStatus(String paymentStatus) {
+        this.paymentStatus = paymentStatus;
     }
 }

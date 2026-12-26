@@ -9,6 +9,9 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import com.tomatolive.service.TrackingService;
+import java.util.Map;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 @RequestMapping("/api/orders")
@@ -25,15 +28,24 @@ public class OrderController {
         this.trackingService = trackingService;
     }
 
-    @PostMapping
-    public Order createOrder(@RequestBody Order order) {
-        return orderService.createOrder(order);
-    }
 
+    @PostMapping
+    public Order createOrder(
+            @RequestBody Order order,
+            @RequestHeader("Idempotency-Key") String idempotencyKey) {
+
+        return orderService.createOrder(order, idempotencyKey);
+    }
     @GetMapping
     public List<Order> getAllOrders() {
         return orderService.getAllOrders();
     }
+
+    @GetMapping("/{orderId}")
+    public Order getOrderById(@PathVariable Long orderId) {
+        return orderService.getOrderById(orderId);
+    }
+
 
     @PutMapping("/{orderId}/ready")
     public Order markOrderReady(@PathVariable Long orderId) {
@@ -54,6 +66,10 @@ public class OrderController {
     public TrackingResponse getTracking(@PathVariable Long orderId) {
         return orderService.getTracking(orderId);
     }
+    @GetMapping("/{orderId}/track")
+    public TrackingResponse trackOrder(@PathVariable Long orderId) {
+        return orderService.getTracking(orderId);
+    }
     @GetMapping(
             value = "/{orderId}/tracking/stream",
             produces = "text/event-stream"
@@ -72,6 +88,41 @@ public class OrderController {
     public Order markOrderPickedUp(@PathVariable Long orderId) {
         return orderService.markOrderPickedUp(orderId);
     }
+
+    @PostMapping("/{orderId}/status")
+    public Order updateOrderStatus(
+            @PathVariable Long orderId,
+            @RequestBody Map<String, String> request) {
+
+        String status = request.get("status");
+
+        if (status == null || status.isBlank()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Status is required"
+            );
+        }
+
+        return switch (status.trim().toUpperCase()) {
+            case "PREPARING" ->
+                    orderService.markOrderPreparing(orderId);
+
+            case "READY" ->
+                    orderService.markOrderReady(orderId);
+
+            case "PICKED_UP" ->
+                    orderService.markOrderPickedUp(orderId);
+
+            case "DELIVERED" ->
+                    orderService.markOrderDelivered(orderId);
+
+            default -> throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Unsupported status: " + status
+            );
+        };
+    }
+
 
 
 }
