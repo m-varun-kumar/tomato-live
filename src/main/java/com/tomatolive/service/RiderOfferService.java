@@ -110,7 +110,8 @@ public class RiderOfferService {
         return offerRepository.save(offer);
     }
 
-    @Transactional
+    @org.springframework.transaction.annotation.Transactional(
+            isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public RiderOffer acceptOffer(Long riderId, Long offerId) {
 
         RiderOffer offer = offerRepository.findById(offerId)
@@ -121,7 +122,9 @@ public class RiderOfferService {
         orderRepository.findByIdForUpdate(offer.getOrder().getId());
         entityManager.refresh(offer.getOrder(),
                 jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
-        entityManager.refresh(offer);
+        // A locking read, so a second accept sees that the offer was taken.
+        entityManager.refresh(offer,
+                jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
 
         if (!offer.getRider().getId().equals(riderId)) {
             throw new IllegalArgumentException(
