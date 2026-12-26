@@ -48,7 +48,7 @@ Flow: `PLACED` → payment → `ACCEPTED` → `READY` → offer → rider accept
 | 30 s offer expiry, 10 km radius, double-assignment locks | Implemented, not tested under load |
 | SSE tracking and ETA | Snapshot verified live |
 | Test actors, `/docs` | Verified live |
-| AI support with tool calls, delay reason | Implemented, pending live verification |
+| AI support with tool calls, delay reason | Verified live |
 | JWT auth and roles | Not implemented |
 | Redis/PostGIS location store, 60 s offline detection | Not implemented |
 | Automated tests, load simulator, bonus items | Not implemented |
