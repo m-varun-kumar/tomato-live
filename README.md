@@ -67,3 +67,8 @@ Free hosting sleeps when idle and free Kafka can power off. Aiven has announced 
 |---|---|
 | Claude (Anthropic) | Diagnosing the Kafka DNS and certificate failures; writing the changes for order states, SSE, offer expiry, locking and the support endpoint; test script; documentation |
 | Groq `openai/gpt-oss-120b` | Runtime model for `/api/support/ask` |
+
+## Simulator and bonus
+
+- Load simulator: `java simulator/Simulator.java 200 100`
+- Rate limiting: login, registration and AI support allow 10 requests per minute per client and path, then return 429.
