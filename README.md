@@ -55,7 +55,8 @@ Flow: `PLACED` → payment → `ACCEPTED` → `READY` → offer → rider accept
 | Redis/PostGIS location store | Not implemented |
 | 60 s offline detection | Implemented, unit tested |
 | Unit tests for dispatch and order rules | Implemented |
-| Load simulator, race integration tests, bonus items | Not implemented |
+| Load simulator and rate limiting bonus | Implemented, verified live |
+| Race integration tests | Not implemented |
 
 ## Availability
 
