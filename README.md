@@ -50,8 +50,10 @@ Flow: `PLACED` → payment → `ACCEPTED` → `READY` → offer → rider accept
 | Test actors, `/docs` | Verified live |
 | AI support with tool calls, delay reason | Verified live |
 | JWT auth and roles | Not implemented |
-| Redis/PostGIS location store, 60 s offline detection | Not implemented |
-| Automated tests, load simulator, bonus items | Not implemented |
+| Redis/PostGIS location store | Not implemented |
+| 60 s offline detection | Implemented, unit tested |
+| Unit tests for dispatch and order rules | Implemented |
+| Load simulator, race integration tests, bonus items | Not implemented |
 
 ## Availability
 

@@ -56,6 +56,7 @@ public class RiderService {
             rider.setAvailable(true);
         }
 
+        rider.setLastSeenAt(java.time.LocalDateTime.now());
         return riderRepository.save(rider);
     }
 
@@ -84,6 +85,7 @@ public class RiderService {
 
         rider.setLatitude(latitude);
         rider.setLongitude(longitude);
+        rider.setLastSeenAt(java.time.LocalDateTime.now());
 
         Rider savedRider = riderRepository.save(rider);
 
@@ -138,6 +140,11 @@ public class RiderService {
         return riders.stream()
                 .filter(rider ->
                         !excludedRiderIds.contains(rider.getId()))
+                // Riders silent for 60 seconds are offline.
+                .filter(rider ->
+                        rider.getLastSeenAt() != null
+                                && rider.getLastSeenAt().isAfter(
+                                        java.time.LocalDateTime.now().minusSeconds(60)))
                 .filter(rider ->
                         rider.getCapacity() != null
                                 && rider.getActiveOrders() != null

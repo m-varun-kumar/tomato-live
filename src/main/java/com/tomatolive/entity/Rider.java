@@ -26,6 +26,17 @@ public class Rider {
 
     private Integer activeOrders;
 
+    // Time of the last location ping.
+    private java.time.LocalDateTime lastSeenAt;
+
+    public java.time.LocalDateTime getLastSeenAt() {
+        return lastSeenAt;
+    }
+
+    public void setLastSeenAt(java.time.LocalDateTime lastSeenAt) {
+        this.lastSeenAt = lastSeenAt;
+    }
+
     public Rider() {
     }
 
