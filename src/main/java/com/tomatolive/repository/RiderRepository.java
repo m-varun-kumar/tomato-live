@@ -17,5 +17,13 @@ public interface RiderRepository extends JpaRepository<Rider, Long> {
     @Query("SELECT r FROM Rider r WHERE r.id = :id")
     Optional<Rider> findByIdForUpdate(@Param("id") Long id);
 
-
+    // Writes only location columns, so a ping cannot overwrite the order count.
+    @org.springframework.data.jpa.repository.Modifying
+    @org.springframework.transaction.annotation.Transactional
+    @Query("UPDATE Rider r SET r.latitude = :latitude, r.longitude = :longitude, "
+            + "r.lastSeenAt = :seenAt WHERE r.id = :id")
+    void updateLocation(@Param("id") Long id,
+                        @Param("latitude") Double latitude,
+                        @Param("longitude") Double longitude,
+                        @Param("seenAt") java.time.LocalDateTime seenAt);
 }

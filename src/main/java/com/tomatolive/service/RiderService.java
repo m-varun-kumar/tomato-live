@@ -87,7 +87,9 @@ public class RiderService {
         rider.setLongitude(longitude);
         rider.setLastSeenAt(java.time.LocalDateTime.now());
 
-        Rider savedRider = riderRepository.save(rider);
+        riderRepository.updateLocation(
+                riderId, latitude, longitude, rider.getLastSeenAt());
+        Rider savedRider = rider;
 
         List<Order> assignedOrders =
                 orderRepository.findByRider_Id(riderId);
