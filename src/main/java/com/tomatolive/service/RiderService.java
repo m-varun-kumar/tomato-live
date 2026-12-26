@@ -32,7 +32,7 @@ public class RiderService {
     }
 
     public Rider createRider(Rider rider) {
-
+        rider.setId(null); // the database must choose the id
         if (rider.getCapacity() == null
                 || rider.getCapacity() <= 0) {
             throw new IllegalArgumentException(

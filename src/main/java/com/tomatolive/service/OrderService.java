@@ -66,6 +66,7 @@ public class OrderService {
         }
 
         // Never trust payment status or dispatch state supplied by the client.
+        order.setId(null); // the database must choose the id
         order.setPaymentStatus("PENDING");
         order.setRider(null);
         order.setStatus(OrderStatus.PLACED);
